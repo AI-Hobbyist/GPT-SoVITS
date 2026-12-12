@@ -1,6 +1,6 @@
 # GPT-SoVITS 云镜像使用指南
 
-适用于已装好 GPT-SoVITS 的 Linux GPU 实例。先选版本，再检查镜像。**如果训练页已有 `v5dev` 和 `v5turbo`，直接跳到[检查权重](#检查权重)，无需合并代码。**
+适用于已装好 GPT-SoVITS 的 Linux GPU 实例。先选版本，再检查镜像。**如果训练页已有 `v5dev` 和 `v5turbo`，直接跳到[检查权重](#检查权重)。**
 
 ## GSV 各版本对比
 
@@ -38,54 +38,8 @@ grep -n 'CFMV5' GPT_SoVITS/module/models.py
 python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
 ```
 
-- **已有两个 V5 选项**，且两个模型文件都有匹配结果，跳过合并。
-- **只有选项缺失**，两个模型文件都有匹配结果，可按下节恢复入口。
-- **模型文件缺失或没有匹配结果**，先换用包含 V5 实现的镜像，或在独立目录部署[完整 Fork](https://github.com/AI-Hobbyist/GPT-SoVITS)。仅修改菜单无法补齐训练代码。
+- **准备训练 V5** 时，确认版本列表包含所选的 V5 版本，且两个模型文件都能匹配到 `CFMV5`。若有缺失，请使用支持 V5 微调的镜像。
 - **CUDA 显示 False**，先核对实例是否分配了 GPU，以及终端和镜像启动脚本使用的 Python 环境是否一致。
-
-## 只合并 V5 入口
-
-先保存正在进行的任务，停止主 WebUI。以下两种方式任选一种。[提交 25c4fe8](https://github.com/AI-Hobbyist/GPT-SoVITS/commit/25c4fe870c7e828e93e8b673c15faf29cbedd183) 只向版本列表追加两项，不包含权重。
-
-### 方式一 · 镜像保留了 Git 仓库
-
-```bash
-git rev-parse --show-toplevel
-git status --short
-```
-
-确认仓库根目录就是当前项目，工作区干净且 Git 已配置提交身份，再执行以下命令。直接从 Fork 获取代码会保留镜像原有的 `origin`。
-
-```bash
-git fetch https://github.com/AI-Hobbyist/GPT-SoVITS.git main &&
-git cherry-pick 25c4fe870c7e828e93e8b673c15faf29cbedd183
-```
-
-如果出现合并冲突，用 `git cherry-pick --abort` 取消本次操作。成功后用 `git log -1 --oneline` 确认提交。若需撤销，执行 `git revert <本地新提交的哈希>`，使用本地日志显示的哈希。
-
-### 方式二 · 镜像只有源码
-
-在项目根目录执行。脚本只修改与旧版完全匹配的唯一一处选项，并保留原文件备份。如果已有备份或源码不同，脚本会停止。
-
-```bash
-python - <<'PY'
-from pathlib import Path
-
-path = Path("webui.py")
-data = path.read_bytes()
-old = b'choices=["v2", "v2Pro", "v2ProPlus", "v4"]'
-new = b'choices=["v2", "v2Pro", "v2ProPlus", "v4", "v5dev", "v5turbo"]'
-if data.count(old) != 1 or new in data:
-    raise SystemExit("版本列表不匹配或已经更新，请检查 webui.py")
-updated = data.replace(old, new)
-compile(updated, str(path), "exec")
-with Path("webui.py.before-v5").open("xb") as backup:
-    backup.write(data)
-path.write_bytes(updated)
-PY
-```
-
-如需恢复，确认之后没有其他编辑，再执行 `cp webui.py.before-v5 webui.py`。
 
 ## 检查权重
 
